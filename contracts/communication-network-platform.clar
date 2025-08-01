@@ -21,6 +21,15 @@
 (define-constant TRAINING-COST u50)
 (define-constant COLLECTIVE-SESSION-DURATION u144) ;; ~24 hours in blocks
 
+;; Helper functions
+(define-private (min (a uint) (b uint))
+    (if (<= a b) a b)
+)
+
+(define-private (max (a uint) (b uint))
+    (if (>= a b) a b)
+)
+
 ;; Data structures
 (define-map users
     { user: principal }
@@ -174,7 +183,10 @@
             (map-set frequency-networks { frequency: target-frequency }
                 (merge frequency-data {
                     total-transmissions: (+ (get total-transmissions frequency-data) u1),
-                    network-stability: (min u100 (+ (get network-stability frequency-data) u1)),
+                    network-stability: (if (>= (+ (get network-stability frequency-data) u1) u100)
+                        u100
+                        (+ (get network-stability frequency-data) u1)
+                    ),
                     resonance-level: (+ (get resonance-level frequency-data) network-strength)
                 })
             )
@@ -183,7 +195,8 @@
             (map-set users { user: caller }
                 (merge user-data {
                     total-transmissions: (+ (get total-transmissions user-data) u1),
-                    last-active: current-block
+                    last-active: current-block,
+                    network-reputation: (min u1000 (+ (get network-reputation user-data) u2))
                 })
             )
 
@@ -270,7 +283,11 @@
                         psychic-level: new-psychic-level,
                         training-hours: total-training-hours,
                         frequency-range: {
-                            min: (max MIN-FREQUENCY (- (get min (get frequency-range user-data)) (* new-psychic-level u50))),
+                            min: (max MIN-FREQUENCY
+                                (if (>= (get min (get frequency-range user-data)) (* new-psychic-level u50))
+                                    (- (get min (get frequency-range user-data)) (* new-psychic-level u50))
+                                    MIN-FREQUENCY
+                                )),
                             max: (min MAX-FREQUENCY (+ (get max (get frequency-range user-data)) (* new-psychic-level u50)))
                         },
                         mind-link-capacity: (min u10 new-psychic-level),
